@@ -10,6 +10,7 @@ import { DevModule } from './dev/dev.module'
 import { DonorsModule } from './donors/donors.module'
 import { DrivesModule } from './drives/drives.module'
 import { HealthController } from './health/health.controller'
+import { PublicStatsController } from './public/public-stats.controller'
 import { HospitalModule } from './hospital/hospital.module'
 import { ReportsModule } from './reports/reports.module'
 import { RequestsModule } from './requests/requests.module'
@@ -33,7 +34,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module'
     DrivesModule,
     DevModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, PublicStatsController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

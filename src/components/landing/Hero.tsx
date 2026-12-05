@@ -14,6 +14,7 @@ import { ArrowRight, Drop } from '@phosphor-icons/react'
 import { Blood, Card, LinkButton, Pill } from '@/components/ui'
 import { CountUp, EASE, Magnetic, Ripples } from '@/components/motion'
 import type { BloodType } from '@/lib/blood'
+import { usePublicStats } from '@/lib/publicStats'
 
 const DropScene = lazy(() => import('./DropScene'))
 
@@ -145,6 +146,7 @@ export function Hero() {
   const yBlob2 = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -90])
   const px = useMotionValue(0)
   const py = useMotionValue(0)
+  const live = usePublicStats()
   const headWords = ['Reach', 'the', 'right', 'donors', 'in', 'two', 'minutes.']
 
   return (
@@ -176,7 +178,11 @@ export function Hero() {
                 <span className="absolute inset-0 animate-ping rounded-full bg-brand/60 motion-reduce:animate-none" />
                 <span className="relative size-2 rounded-full bg-brand" />
               </span>
-              14 urgent requests open in Lebanon
+              {live && live.urgentOpen > 0
+                ? `${live.urgentOpen} urgent ${live.urgentOpen === 1 ? 'request' : 'requests'} open in Lebanon`
+                : live && live.donors > 0
+                  ? `${live.donors.toLocaleString('en-US')} donors ready on WhatsApp`
+                  : 'Blood requests on WhatsApp, in two minutes'}
             </Pill>
           </motion.div>
 

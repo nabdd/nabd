@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Eye, EyeSlash, SpinnerGap } from '@phosphor-icons/react'
+import { AnimatePresence } from 'motion/react'
+import { Eye, EyeSlash, Info, SpinnerGap } from '@phosphor-icons/react'
 import { Button, Checkbox, Field, Input, Logo } from '@/components/ui'
 import { Ripples, EASE } from '@/components/motion'
 import { ApiError } from '@/lib/api'
+import { usePublicStats } from '@/lib/publicStats'
 import { useAuth } from '@/lib/auth'
 
 export default function Login() {
@@ -17,6 +19,8 @@ export default function Login() {
   const [keep, setKeep] = useState(true)
   const [err, setErr] = useState<{ email?: string; pw?: string; form?: string }>({})
   const [busy, setBusy] = useState(false)
+  const [help, setHelp] = useState<'forgot' | 'access' | null>(null)
+  const pub = usePublicStats()
 
   if (hospital) return <Navigate to="/app" replace />
 
@@ -29,7 +33,7 @@ export default function Login() {
     if (Object.keys(next).length) return
     setBusy(true)
     try {
-      await login(email.trim(), pw)
+      await login(email.trim(), pw, keep)
       nav(from, { replace: true })
     } catch (e) {
       setErr({ form: e instanceof ApiError ? e.message : 'Could not sign in. Try again.' })
@@ -50,7 +54,9 @@ export default function Login() {
             Post a request, pick matching donors, and send one WhatsApp broadcast. Replies arrive live on your dashboard.
           </p>
         </div>
-        <p className="text-sm text-white/85">Used by 23 hospitals and blood banks across Lebanon</p>
+        <p className="text-sm text-white/85">
+          {pub && pub.hospitals > 1 ? `Used by ${pub.hospitals} hospitals and blood banks across Lebanon` : 'For hospitals and blood banks across Lebanon'}
+        </p>
       </aside>
 
       <main className="flex items-center justify-center px-5 py-10">
@@ -81,14 +87,27 @@ export default function Login() {
           </Field>
           <div className="flex items-center justify-between">
             <Checkbox checked={keep} onChange={setKeep} label="Keep me signed in" />
-            <button type="button" className="text-sm font-semibold text-brand-dark hover:underline">Forgot password?</button>
+            <button type="button" onClick={() => setHelp(help === 'forgot' ? null : 'forgot')} aria-expanded={help === 'forgot'} className="text-sm font-semibold text-brand-dark hover:underline">Forgot password?</button>
           </div>
+          <AnimatePresence initial={false}>
+            {help && (
+              <motion.div key={help} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3, ease: EASE }} className="overflow-hidden">
+                <div role="status" className="flex gap-2.5 rounded-control bg-info-soft px-3.5 py-3 text-sm leading-relaxed text-ink-2">
+                  <Info weight="fill" className="mt-0.5 size-4 shrink-0 text-info" />
+                  {help === 'forgot'
+                    ? <span>For safety, passwords are reset by the Nabd team, not by email. Ask your Nabd contact to set a new one. Your other sessions are signed out when they do.</span>
+                    : <span>Hospital accounts are created by the Nabd team after checking the blood bank. Send your hospital name, city and a work email to your Nabd contact.</span>}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <Button type="submit" size="lg" block disabled={busy}>
             {busy ? <><SpinnerGap className="size-5 animate-spin" /> Signing in...</> : 'Sign in'}
           </Button>
           <div className="h-px bg-line" />
           <p className="text-center text-sm leading-relaxed text-ink-2">
-            New hospital? <b className="text-ink">Request access</b>. Accounts are verified manually within 24h.
+            New hospital?{' '}
+            <button type="button" onClick={() => setHelp(help === 'access' ? null : 'access')} aria-expanded={help === 'access'} className="font-semibold text-brand-dark hover:underline">Request access</button>. Accounts are verified manually within 24h.
           </p>
           <Link to="/" className="text-center text-sm font-semibold text-ink-3 hover:text-ink">Back to home</Link>
         </motion.form>

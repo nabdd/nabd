@@ -3,17 +3,31 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 const TOKEN_KEY = 'nabd-token'
 export const LOGOUT_EVENT = 'nabd:logout'
 
-export const getToken = () => {
+/**
+ * "Keep me signed in" keeps the session in localStorage (survives closing the browser).
+ * Without it the session lives in sessionStorage and ends with the tab.
+ */
+export const sessionStore = (): Storage | null => {
   try {
-    return localStorage.getItem(TOKEN_KEY)
+    return sessionStorage.getItem(TOKEN_KEY) ? sessionStorage : localStorage
   } catch {
     return null
   }
 }
-export const setToken = (t: string | null) => {
+
+export const getToken = () => sessionStore()?.getItem(TOKEN_KEY) ?? null
+
+/** `keep` picks the storage on sign in. Later calls (a new token after a password change) stay where the session is. */
+export const setToken = (t: string | null, keep?: boolean) => {
   try {
-    if (t) localStorage.setItem(TOKEN_KEY, t)
-    else localStorage.removeItem(TOKEN_KEY)
+    if (!t) {
+      localStorage.removeItem(TOKEN_KEY)
+      sessionStorage.removeItem(TOKEN_KEY)
+      return
+    }
+    const store = keep === undefined ? sessionStore()! : keep ? localStorage : sessionStorage
+    if (keep !== undefined) (keep ? sessionStorage : localStorage).removeItem(TOKEN_KEY)
+    store.setItem(TOKEN_KEY, t)
   } catch {
     /* storage unavailable */
   }
@@ -31,20 +45,21 @@ export class ApiError extends Error {
 }
 
 interface Options {
-  method?: 'GET' | 'POST' | 'PATCH'
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
   /** Public endpoints (donor sign-up, login) do not send or require the token. */
   auth?: boolean
   signal?: AbortSignal
+  headers?: Record<string, string>
 }
 
-export async function api<T>(path: string, { method = 'GET', body, auth = true, signal }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = 'GET', body, auth = true, signal, headers }: Options = {}): Promise<T> {
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
       method,
       signal,
-      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(auth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
+      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(auth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch (e) {
@@ -115,4 +130,27 @@ export function useApi<T>(path: string | null, refreshMs?: number) {
 
   const reload = useCallback(() => setTick((t) => t + 1), [])
   return { data, error, loading, reload }
+}
+
+/** Downloads a file from a signed-in route (a plain link cannot send the token). */
+export async function download(path: string, filename: string) {
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, { headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {} })
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your connection and try again.', 0)
+  }
+  if (!res.ok) {
+    if (res.status === 401) {
+      setToken(null)
+      window.dispatchEvent(new Event(LOGOUT_EVENT))
+    }
+    throw new ApiError('Could not download the file. Try again.', res.status)
+  }
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
