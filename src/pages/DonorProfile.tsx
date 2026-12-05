@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { MapPin, NavigationArrow } from '@phosphor-icons/react'
 import { Avatar, Blood, Card, Logo, Pill, Toggle } from '@/components/ui'
@@ -34,6 +34,14 @@ export function DonorProfileView({ embedded }: { embedded?: boolean }) {
         </header>
       )}
 
+      {!embedded && (
+        <div className="border-b border-line bg-info-soft">
+          <p className="mx-auto max-w-6xl px-5 py-2.5 text-[13px] text-ink-2 lg:px-8">
+            Design preview with sample data. Donors have no account: they use WhatsApp. Real donor records are in the hospital dashboard under{' '}
+            <Link to="/app/donors" className="font-semibold text-brand-dark hover:underline">Donors</Link>.
+          </p>
+        </div>
+      )}
       <div className={cn('mx-auto grid grid-cols-1 gap-5', embedded ? 'p-5' : 'max-w-6xl p-5 lg:grid-cols-[1.1fr_1fr] lg:gap-6 lg:p-8')}>
         <div className="flex flex-col gap-5">
           <Card className="border-none bg-brand p-6 text-white">

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Landing from '@/pages/Landing'
 import DonorProfile from '@/pages/DonorProfile'
 import { RequireAuth } from '@/lib/auth'
@@ -13,7 +13,14 @@ const Requests = lazy(() => import('@/pages/app/Requests'))
 const NewRequest = lazy(() => import('@/pages/app/NewRequest'))
 const RequestTracking = lazy(() => import('@/pages/app/RequestTracking'))
 const Donors = lazy(() => import('@/pages/app/Donors'))
-const ComingSoon = lazy(() => import('@/pages/app/ComingSoon'))
+const DonorDetail = lazy(() => import('@/pages/app/DonorDetail'))
+const Drives = lazy(() => import('@/pages/app/Drives'))
+const NewDrive = lazy(() => import('@/pages/app/Drives').then((m) => ({ default: m.NewDrive })))
+const DriveDetail = lazy(() => import('@/pages/app/DriveDetail'))
+const Templates = lazy(() => import('@/pages/app/Templates'))
+const Reports = lazy(() => import('@/pages/app/Reports'))
+const Settings = lazy(() => import('@/pages/app/Settings'))
+const Admin = lazy(() => import('@/pages/Admin'))
 
 function ScrollTop() {
   const { pathname } = useLocation()
@@ -43,12 +50,20 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/donor" element={<DonorProfile />} />
           <Route path="/whatsapp" element={<WhatsAppDemo />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
             <Route index element={<Requests />} />
             <Route path="requests/new" element={<NewRequest />} />
             <Route path="requests/:id" element={<RequestTracking />} />
             <Route path="donors" element={<Donors />} />
-            <Route path="*" element={<ComingSoon />} />
+            <Route path="donors/:id" element={<DonorDetail />} />
+            <Route path="drives" element={<Drives />} />
+            <Route path="drives/new" element={<NewDrive />} />
+            <Route path="drives/:id" element={<DriveDetail />} />
+            <Route path="templates" element={<Templates />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/app" replace />} />
           </Route>
           <Route path="*" element={<Landing />} />
         </Routes>

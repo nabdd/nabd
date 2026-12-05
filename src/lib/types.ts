@@ -99,3 +99,97 @@ export interface DonorStats {
   available: number
   byType: Record<string, number>
 }
+
+/* ---------- Settings ---------- */
+export interface HospitalSettings {
+  id: number
+  name: string
+  email: string
+  city: string
+  phone: string | null
+  address: string | null
+  defaultRadiusKm: number
+  defaultMinDays: number
+  createdAt: string
+}
+
+/* ---------- Message templates ---------- */
+export interface TemplateItem {
+  key: string
+  label: string
+  body: string
+  defaultBody: string
+  custom: boolean
+  variables: string[]
+  required: string[]
+  updatedAt: string | null
+}
+export interface TemplateList {
+  items: TemplateItem[]
+  approved: { request: string; verification: string; drive: string }
+}
+
+/* ---------- Reports ---------- */
+export interface ReportSummary {
+  from: string
+  to: string
+  requests: { total: number; open: number; fulfilled: number; expired: number }
+  units: { requested: number; collected: number }
+  donors: { notified: number; replied: number; canDonate: number }
+  responseRate: number
+  confirmRate: number
+  avgFirstReplyMin: number | null
+  byBloodType: { bloodType: string; requests: number; unitsRequested: number; unitsCollected: number }[]
+  daily: { date: string; requests: number; unitsCollected: number }[]
+}
+
+/* ---------- Blood drives ---------- */
+export type DriveStatus = 'scheduled' | 'cancelled' | 'ended'
+export interface Drive {
+  id: number
+  title: string
+  city: string
+  location: string
+  startsAt: string
+  endsAt: string
+  capacity: number | null
+  notes: string | null
+  status: DriveStatus
+  createdAt: string
+  stats: { invited: number; going: number; declined: number; pending: number }
+}
+export interface DriveDetail extends Drive {
+  going: { id: number; name: string; bloodType: string; repliedAt: string | null }[]
+}
+
+/* ---------- Donor profile ---------- */
+export interface DonorDetail {
+  id: number
+  name: string
+  phone: string
+  contactRevealed: boolean
+  bloodType: string
+  city: string
+  details: { age: number; smoker: boolean; donatedBefore: boolean } | null
+  lastDonation: string | null
+  eligibleInDays: number
+  status: 'active' | 'paused' | 'opted_out'
+  pausedUntil: string | null
+  joinedAt: string
+  responses: { total: number; yes: number; donated: number }
+  history: { id: number; requestId: number; bloodType: string; component: string; urgency: Urgency; status: string; eta: string | null; sentAt: string; repliedAt: string | null }[]
+}
+export interface PendingDonors {
+  enabled: boolean
+  items: { id: number; name: string; phone: string; bloodType: string; city: string; joinedAt: string }[]
+}
+
+/* ---------- Admin ---------- */
+export interface AdminHospital {
+  id: number
+  name: string
+  email: string
+  city: string
+  phone: string | null
+  createdAt: string
+}

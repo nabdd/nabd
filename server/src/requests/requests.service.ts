@@ -26,7 +26,7 @@ interface RequestRow {
 }
 
 /** After this long an unfulfilled request stops collecting replies. */
-const EXPIRES_AFTER_HOURS: Record<Urgency, number> = { urgent: 24, '24h': 48, week: 24 * 8 }
+export const EXPIRES_AFTER_HOURS: Record<Urgency, number> = { urgent: 24, '24h': 48, week: 24 * 8 }
 const pos = POSITIVE.map((s) => `'${s}'`).join(',')
 
 @Injectable()

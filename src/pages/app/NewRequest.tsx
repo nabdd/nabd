@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowRight, SpinnerGap, WhatsappLogo } from '@phosphor-icons/react'
 import { Avatar, Blood, Button, Card, Checkbox, EmptyState, Field, Input, Pill, Segmented, Select, Td, Th } from '@/components/ui'
 import { BLOOD_TYPES, fmtType, type BloodType } from '@/lib/blood'
-import { api, ApiError } from '@/lib/api'
+import { api, ApiError, useApi } from '@/lib/api'
 import { eligibleLabel, fmtDate } from '@/lib/format'
-import type { Preview, Urgency } from '@/lib/types'
+import type { HospitalSettings, Preview, Urgency } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { PageHeader, useToast } from './AppLayout'
 
@@ -26,6 +26,15 @@ export default function NewRequest() {
   const [note, setNote] = useState('Emergency surgery. Please come to the Blood Bank, Ground floor, Building C. Bring your ID.')
   const [radius, setRadius] = useState('20')
   const [minDays, setMinDays] = useState('56')
+  // Start from the hospital's defaults (Settings). Only once, so a change made here is not overwritten.
+  const defaults = useApi<HospitalSettings>('/hospital')
+  const applied = useRef(false)
+  useEffect(() => {
+    if (!defaults.data || applied.current) return
+    applied.current = true
+    setRadius(String(defaults.data.defaultRadiusKm))
+    setMinDays(String(defaults.data.defaultMinDays))
+  }, [defaults.data])
 
   const [preview, setPreview] = useState<Preview | null>(null)
   const [loading, setLoading] = useState(true)

@@ -39,8 +39,14 @@ Reset the demo data with `npm run db:reset` inside `server/` (stop the API first
 | `/app` | Requests dashboard (needs sign in) |
 | `/app/requests/new` | New request, live donor matching, WhatsApp preview |
 | `/app/requests/:id` | Live request tracking, updates every 8 seconds |
-| `/app/donors` | Donor directory |
-| `/donor`, `/whatsapp` | Design previews with sample data |
+| `/app/donors` | Donor directory. In test mode it also lists sign-ups waiting for verification, with a "Mark as verified" button |
+| `/app/donors/:id` | Donor profile: contact (once revealed), eligibility, history with your hospital, update blood type or last donation |
+| `/app/drives`, `/app/drives/new`, `/app/drives/:id` | Blood drives: create, edit, cancel, invite donors (with a count before sending), live list of who is coming |
+| `/app/templates` | Reword the WhatsApp replies, with a live preview |
+| `/app/reports` | Totals and charts for a date range, CSV download |
+| `/app/settings` | Hospital details, default radius and days for new requests, change password |
+| `/admin` | Nabd team only: create hospital accounts, reset passwords (needs `ADMIN_TOKEN`) |
+| `/donor`, `/whatsapp` | Design previews with sample data (donors have no account, they use WhatsApp) |
 
 ## API
 
@@ -49,6 +55,7 @@ All routes are under `/api`. Everything needs `Authorization: Bearer <token>` ex
 | Method and path | What it does |
 | --- | --- |
 | `GET /health` (public) | Health check for the host. 500 if the database cannot be read |
+| `GET /public/stats` (public) | Totals for the landing page: donors, fulfilled requests, hospitals, urgent open, average first reply |
 | **Auth** | |
 | `POST /auth/login` (public) | Email and password, returns a token valid for 8 hours |
 | `GET /auth/me` | The signed-in hospital |
@@ -60,6 +67,8 @@ All routes are under `/api`. Everything needs `Authorization: Bearer <token>` ex
 | `POST /donors` (public) | Donor sign-up. Sends a WhatsApp verification message |
 | `GET /donors` | Directory with filters: `type`, `q`, `eligible=now`, `page`, `pageSize` |
 | `GET /donors/stats` | Totals and counts per blood type |
+| `GET /donors/pending` | Test mode only (`WHATSAPP_PROVIDER=console`): sign-ups still waiting for their YES. Returns `enabled: false` with real WhatsApp |
+| `POST /donors/:id/verify` | Test mode only: mark a sign-up as verified. 403 with real WhatsApp |
 | `GET /donors/:id` | Profile with response history for your requests. Age and health answers only after the donor confirmed for you |
 | `PATCH /donors/:id` | Record the typed `bloodType` or a `lastDonation` date. Only for donors who confirmed one of your requests |
 | **Requests** | |
@@ -148,7 +157,7 @@ The cloud provider has not been run against Meta's servers yet. Everything else 
 ```bash
 cd server
 npm run typecheck
-npm test          # 41 end-to-end tests against an in-memory database
+npm test          # 43 end-to-end tests against an in-memory database
 cd ..
 npm run build     # typecheck and build the website
 ```

@@ -27,6 +27,17 @@ export class DonorsController {
     return this.donors.stats()
   }
 
+  /** Sign-ups still waiting for their WhatsApp YES. Only in test mode (console provider). */
+  @Get('pending')
+  pending() {
+    return this.donors.pending()
+  }
+
+  @Post(':id/verify')
+  verify(@Param('id', ParseIntPipe) id: number) {
+    return this.donors.verify(id)
+  }
+
   @Get(':id')
   detail(@CurrentHospital() h: AuthedHospital, @Param('id', ParseIntPipe) id: number) {
     return this.donors.detail(h, id)

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { DotsThree, LinkSimple, LockSimple, MagnifyingGlass, X } from '@phosphor-icons/react'
+import { Link, useNavigate } from 'react-router-dom'
+import { CaretRight, Flask, LinkSimple, LockSimple, MagnifyingGlass, X } from '@phosphor-icons/react'
 import { Avatar, Blood, Button, Card, EmptyState, Input, Pill, Select, Td, Th } from '@/components/ui'
 import { BLOOD_TYPES, fmtType } from '@/lib/blood'
-import { useApi } from '@/lib/api'
-import { eligibleLabel, fmtDate } from '@/lib/format'
-import type { DirectoryDonor, DonorList, DonorStats } from '@/lib/types'
+import { api, ApiError, useApi } from '@/lib/api'
+import { eligibleLabel, fmtDate, timeAgo } from '@/lib/format'
+import type { DirectoryDonor, DonorList, DonorStats, PendingDonors } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { PageHeader, useToast } from './AppLayout'
 
@@ -12,8 +13,57 @@ const statusTone = { active: 'green', paused: 'grey', opted_out: 'red' } as cons
 const statusLabel = { active: 'Active', paused: 'Paused', opted_out: 'Opted out' } as const
 const PAGE_SIZE = 15
 
+/**
+ * Test mode only (WhatsApp provider "console"): nobody can reply YES from a real phone,
+ * so the hospital can mark a sign-up as verified by hand. Hidden when real WhatsApp is on.
+ */
+function PendingPanel({ onVerified }: { onVerified: () => void }) {
+  const toast = useToast()
+  const { data, reload } = useApi<PendingDonors>('/donors/pending')
+  const [busy, setBusy] = useState<number | null>(null)
+  if (!data?.enabled || data.items.length === 0) return null
+
+  async function verify(id: number, name: string) {
+    setBusy(id)
+    try {
+      await api(`/donors/${id}/verify`, { method: 'POST' })
+      toast(`${name} is verified and can now get requests`)
+      reload()
+      onVerified()
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : 'Could not verify', true)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Card className="overflow-hidden border-warn/40">
+      <div className="flex flex-wrap items-center gap-2 bg-warn-soft px-5 py-3.5">
+        <Flask weight="duotone" className="size-5 text-warn" />
+        <b className="text-sm">Waiting for WhatsApp verification ({data.items.length})</b>
+        <span className="text-[13px] text-ink-2">Test mode: no real messages are sent, so you can verify sign-ups here.</span>
+      </div>
+      <ul className="divide-y divide-line">
+        {data.items.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+            <Avatar name={d.name} />
+            <div className="min-w-0 flex-1">
+              <b className="text-sm">{d.name}</b>
+              <div className="text-xs text-ink-3">{d.phone}, {d.city}, joined {timeAgo(d.joinedAt)}</div>
+            </div>
+            <Blood type={d.bloodType} size="sm" />
+            <Button size="sm" variant="ghost" disabled={busy === d.id} onClick={() => verify(d.id, d.name)}>{busy === d.id ? 'Verifying...' : 'Mark as verified'}</Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 export default function Donors() {
   const toast = useToast()
+  const nav = useNavigate()
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
   const [type, setType] = useState<string | null>(null)
@@ -79,6 +129,8 @@ export default function Donors() {
           </div>
         </div>
 
+        <PendingPanel onVerified={() => { list.reload(); stats.reload() }} />
+
         <p className="flex items-center gap-1.5 text-[13px] text-ink-3">
           <LockSimple className="size-4" /> Names and numbers stay private until a donor confirms one of your requests.
         </p>
@@ -94,7 +146,7 @@ export default function Donors() {
                   {list.loading && !list.data
                     ? Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 8 }).map((__, j) => <Td key={j}><div className="skeleton h-4 w-16" /></Td>)}</tr>)
                     : rows.map((d) => (
-                        <tr key={d.id} className="transition-colors hover:bg-surface-2/60">
+                        <tr key={d.id} onClick={() => nav(`/app/donors/${d.id}`)} className="cursor-pointer transition-colors hover:bg-surface-2/60">
                           <Td><div className="flex items-center gap-3"><Avatar name={d.name} /><div><b>{d.name}</b><div className="text-xs text-ink-3">{d.phone}</div></div></div></Td>
                           <Td><Blood type={d.bloodType} size="sm" /></Td>
                           <Td>{d.city}</Td>
@@ -102,7 +154,7 @@ export default function Donors() {
                           <Td><Pill tone={d.eligibleInDays === 0 ? 'green' : 'amber'}>{eligibleLabel(d.eligibleInDays)}</Pill></Td>
                           <Td className={d.responseRate ? 'tabular-nums' : 'text-ink-3'}>{d.responseRate ? `${Math.round((d.responseRate.yes / d.responseRate.total) * 100)}% (${d.responseRate.yes}/${d.responseRate.total})` : 'New'}</Td>
                           <Td><Pill tone={statusTone[d.status]}>{statusLabel[d.status]}</Pill></Td>
-                          <Td><button aria-label={`Actions for ${d.name}`} className="flex size-8 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"><DotsThree weight="bold" className="size-5" /></button></Td>
+                          <Td><Link to={`/app/donors/${d.id}`} onClick={(e) => e.stopPropagation()} aria-label={`Open ${d.name}`} className="flex size-8 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"><CaretRight weight="bold" className="size-4" /></Link></Td>
                         </tr>
                       ))}
                 </tbody>

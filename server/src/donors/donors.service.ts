@@ -1,5 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import type { AuthedHospital } from '../common/auth.decorators'
+import type { Env } from '../config/env'
 import { BLOOD_TYPES } from '../common/blood'
 import { maskPhone, normalizeLebanesePhone, shortName } from '../common/privacy'
 import { DatabaseService } from '../database/database.service'
@@ -52,7 +54,33 @@ export class DonorsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly wa: WhatsappService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /** With real WhatsApp only the donor can verify their number, by replying YES. */
+  private get manualVerify() {
+    return this.config.get('WHATSAPP_PROVIDER', { infer: true }) === 'console'
+  }
+
+  /** Sign-ups waiting for their YES. Test mode only, so a demo can go on without a real phone. */
+  pending() {
+    if (!this.manualVerify) return { enabled: false, items: [] }
+    const rows = this.db.all<{ id: number; name: string; phone: string; blood_type: string; city: string; created_at: string }>(
+      "SELECT id, name, phone, blood_type, city, created_at FROM donors WHERE verified = 0 AND status != 'opted_out' ORDER BY created_at DESC LIMIT 100",
+    )
+    return {
+      enabled: true,
+      items: rows.map((d) => ({ id: d.id, name: shortName(d.name), phone: maskPhone(d.phone), bloodType: d.blood_type, city: d.city, joinedAt: d.created_at })),
+    }
+  }
+
+  verify(id: number) {
+    if (!this.manualVerify) throw new ForbiddenException('Donors verify their own number by replying YES on WhatsApp')
+    const d = this.db.get<{ verified: number }>("SELECT verified FROM donors WHERE id = ? AND status != 'opted_out'", id)
+    if (!d) throw new NotFoundException('Donor not found')
+    if (!d.verified) this.db.run('UPDATE donors SET verified = 1 WHERE id = ?', id)
+    return { id, verified: true }
+  }
 
   /**
    * Public sign-up. The response is the same whether or not the number was already registered,

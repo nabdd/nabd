@@ -278,3 +278,30 @@ describe('blood drives', () => {
     assert.equal((await call('POST', `/drives/${driveId}/invite`, { radiusKm: 30 })).status, 400)
   })
 })
+
+describe('public stats', () => {
+  it('gives landing page totals without a sign-in', async () => {
+    const r = await call('GET', '/public/stats', undefined, { token: null })
+    assert.equal(r.status, 200)
+    assert.ok(r.json.donors > 0)
+    assert.ok(r.json.hospitals >= 1)
+    assert.equal(typeof r.json.fulfilled, 'number')
+    assert.equal(typeof r.json.urgentOpen, 'number')
+  })
+})
+
+describe('manual verify (test mode)', () => {
+  it('lists unverified sign-ups and verifies one', async () => {
+    await call('POST', '/donors', { name: 'Maya Verify', phone: '71 222 333', age: 30, bloodType: 'B+', city: 'Beirut', smoker: false, donatedBefore: false, consent: true }, { token: null })
+    assert.equal((await call('GET', '/donors/pending', undefined, { token: null })).status, 401)
+    const p = await call('GET', '/donors/pending')
+    assert.equal(p.json.enabled, true)
+    const maya = p.json.items.find((d: any) => d.name === 'Maya V.')
+    assert.ok(maya)
+    assert.doesNotMatch(maya.phone, /222 333/)
+    assert.equal((await call('POST', `/donors/${maya.id}/verify`)).json.verified, true)
+    assert.equal((await call('GET', '/donors/pending')).json.items.some((d: any) => d.id === maya.id), false)
+    assert.equal((await call('GET', `/donors/${maya.id}`)).status, 200)
+    assert.equal((await call('POST', '/donors/999999/verify')).status, 404)
+  })
+})

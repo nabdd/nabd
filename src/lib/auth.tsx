@@ -1,18 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { api, getToken, LOGOUT_EVENT, setToken } from './api'
+import { api, getToken, LOGOUT_EVENT, sessionStore, setToken } from './api'
 import type { Hospital } from './types'
 
 interface AuthState {
   hospital: Hospital | null
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, keep?: boolean) => Promise<void>
+  /** Saves changed hospital details (settings page) so the sidebar shows them at once. */
+  setHospital: (h: Hospital) => void
   logout: () => void
 }
 
 const HOSPITAL_KEY = 'nabd-hospital'
 const readHospital = (): Hospital | null => {
   try {
-    const raw = localStorage.getItem(HOSPITAL_KEY)
+    const raw = sessionStore()?.getItem(HOSPITAL_KEY)
     return raw && getToken() ? (JSON.parse(raw) as Hospital) : null
   } catch {
     return null
@@ -33,22 +35,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null)
     try {
       localStorage.removeItem(HOSPITAL_KEY)
+      sessionStorage.removeItem(HOSPITAL_KEY)
     } catch {
       /* ignore */
     }
     setHospital(null)
   }, [])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const r = await api<{ token: string; hospital: Hospital }>('/auth/login', { method: 'POST', body: { email, password }, auth: false })
-    setToken(r.token)
+  const save = useCallback((h: Hospital) => {
     try {
-      localStorage.setItem(HOSPITAL_KEY, JSON.stringify(r.hospital))
+      sessionStore()?.setItem(HOSPITAL_KEY, JSON.stringify(h))
     } catch {
       /* ignore */
     }
-    setHospital(r.hospital)
+    setHospital(h)
   }, [])
+
+  const login = useCallback(
+    async (email: string, password: string, keep = true) => {
+      const r = await api<{ token: string; hospital: Hospital }>('/auth/login', { method: 'POST', body: { email, password }, auth: false })
+      try {
+        ;(keep ? sessionStorage : localStorage).removeItem(HOSPITAL_KEY)
+      } catch {
+        /* ignore */
+      }
+      setToken(r.token, keep)
+      save(r.hospital)
+    },
+    [save],
+  )
 
   // Any 401 from the API (expired or revoked session) signs the user out everywhere.
   useEffect(() => {
@@ -56,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(LOGOUT_EVENT, logout)
   }, [logout])
 
-  const value = useMemo(() => ({ hospital, login, logout }), [hospital, login, logout])
+  const value = useMemo(() => ({ hospital, login, logout, setHospital: save }), [hospital, login, logout, save])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

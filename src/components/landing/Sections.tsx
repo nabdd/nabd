@@ -21,21 +21,30 @@ import { DonorProfileView } from '@/pages/DonorProfile'
 import { BLOOD_TYPES, CAN_RECEIVE_FROM, fmtType, type BloodType } from '@/lib/blood'
 import { matchDonors, typeCounts } from '@/data/mock'
 import { cn } from '@/lib/cn'
+import { usePublicStats } from '@/lib/publicStats'
 import { ThemeToggle } from './Nav'
 
 /* ================= Stats ================= */
 export function Stats() {
-  const items = [
-    { to: 8420, label: 'Registered donors', fmt: undefined },
-    { to: 1236, label: 'Requests fulfilled', fmt: undefined },
-    { to: 11, label: 'Average first response', fmt: (n: number) => `${Math.round(n)} min` },
+  // Live numbers from the API. If it cannot be reached the strip shows dashes instead of made-up figures.
+  const d = usePublicStats()
+  const items: { to: number | null | undefined; label: string; fmt?: (n: number) => string }[] = [
+    { to: d ? d.donors : d === false ? null : undefined, label: 'Registered donors' },
+    { to: d ? d.fulfilled : d === false ? null : undefined, label: 'Requests fulfilled' },
+    { to: d ? d.avgFirstReplyMin : d === false ? null : undefined, label: 'Average first response, last 30 days', fmt: (n: number) => `${Math.round(n)} min` },
   ]
   return (
     <section className="border-y border-line bg-surface">
       <div className="mx-auto grid max-w-7xl divide-y divide-line px-5 md:grid-cols-3 md:divide-x md:divide-y-0 lg:px-8">
         {items.map((s, i) => (
           <Reveal key={s.label} delay={i * 0.1} className="px-0 py-10 md:px-10 md:py-14 md:first:pl-0 md:last:pr-0">
-            <CountUp to={s.to} format={s.fmt} className="block text-5xl font-extrabold tracking-tighter tabular-nums sm:text-6xl" />
+            {s.to === undefined ? (
+              <span className="skeleton block h-[60px] w-40" />
+            ) : s.to === null ? (
+              <span className="block text-5xl font-extrabold tracking-tighter text-ink-3 sm:text-6xl">–</span>
+            ) : (
+              <CountUp to={s.to} format={s.fmt} className="block text-5xl font-extrabold tracking-tighter tabular-nums sm:text-6xl" />
+            )}
             <div className="mt-2 text-[15px] text-ink-2">{s.label}</div>
           </Reveal>
         ))}
